@@ -48,10 +48,20 @@ public partial class App : Application
             return;
         }
 
+        // --add（外からタスクを1件足す）は常に「頼んで終わる側」。常駐していなければ --tray で起こしてから頼む（自分は常駐しないので終了コードを返せる）
+        if (AddCommand.TryParse(e.Args) is { } add)
+        {
+            var code = add.IsEmpty ? AddExitCode.Empty : await SendAddAsync(paths.InstanceKey, e.Args);
+            // 生成される Main は void で Run の戻り値を捨てるので、プロセスの終了コードは明示で立てる
+            Environment.ExitCode = code;
+            Shutdown(code);
+            return;
+        }
+
         _instance = SingleInstance.TryAcquire(paths.InstanceKey);
         if (_instance is null)
         {
-            SingleInstance.SignalExisting(paths.InstanceKey, e.Args);
+            await SingleInstance.SendAsync(paths.InstanceKey, e.Args, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
             Shutdown();
             return;
         }
@@ -124,8 +134,17 @@ public partial class App : Application
             await _host.StartAsync();
             var firstRun = await services.GetRequiredService<FirstRunService>().ShouldShowAsync();
 
+            var adder = services.GetRequiredService<CommandLineAddService>();
             _instance.StartListening(
-                args => Dispatcher.BeginInvoke(() => shell.HandleActivation(args)),
+                args =>
+                {
+                    if (AddCommand.TryParse(args) is { } request)
+                    {
+                        return Dispatcher.InvokeAsync(() => adder.AddAsync(request)).Task.Unwrap();
+                    }
+                    Dispatcher.BeginInvoke(() => shell.HandleActivation(args));
+                    return Task.FromResult(0);
+                },
                 services.GetRequiredService<ILogger<App>>());
             var started = elapsed.ElapsedMilliseconds;
             var shown = shell.StartUp(e.Args, firstRun);
@@ -153,6 +172,32 @@ public partial class App : Application
         }
 #pragma warning restore CA1031
     }
+
+    /// <summary>
+    /// --add を常駐に頼み、返事を終了コードにする。呼び手は 5 秒で待つのをやめるので 4 秒で切る。
+    /// 常駐につながらなければ、自分の exe を --tray で起こす（ハンドルを継がせない。継ぐと、出力の終わりを待つ呼び手が止まる）。
+    /// </summary>
+    private static Task<int> SendAddAsync(string instanceKey, string[] args) =>
+        SingleInstance.SendWithStartAsync(
+            left => SingleInstance.SendAsync(instanceKey, args, left < TimeSpan.FromMilliseconds(500) ? left : TimeSpan.FromMilliseconds(500), left),
+            () =>
+            {
+                // ponytail: 「dotnet TaskDeck.dll」で動かしたときは ProcessPath が dotnet.exe になり起こせない（exe からの起動だけを考える）
+                if (Environment.ProcessPath is not { } exe)
+                {
+                    return false;
+                }
+                try
+                {
+                    Process.Start(new ProcessStartInfo(exe, "--tray") { UseShellExecute = true })?.Dispose();
+                    return true;
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    return false; // 起こせなかった → 終了コード 4
+                }
+            },
+            TimeSpan.FromSeconds(4));
 
     /// <summary>
     /// 起動画面は、次に出した窓が最初の1枚を描いてから消す（間に何も無い時間を作らない）。

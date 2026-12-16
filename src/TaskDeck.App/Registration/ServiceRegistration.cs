@@ -25,6 +25,7 @@ internal static partial class ServiceRegistration
         services.AddSingleton<UndoService>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton<ShellService>();
+        services.AddSingleton<CommandLineAddService>();
 
         services.AddSingleton<QuickInputParser>();
         services.AddSingleton<IRecurrenceEngine, RecurrenceEngine>();

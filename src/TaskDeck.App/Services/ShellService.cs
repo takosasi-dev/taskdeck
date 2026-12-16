@@ -99,8 +99,12 @@ public sealed class ShellService(IServiceProvider services, IClock clock, ILogge
         RevealTaskRequested?.Invoke(this, taskId);
     }
 
-    /// <summary>窓を出さない起動か: --tray（自動起動）と -ToastActivated（止まっている間に通知を押された。中身は通知の担当が受ける）。</summary>
-    public static bool IsBackgroundStart(IReadOnlyList<string> args) => args.Contains("--tray") || args.Contains("-ToastActivated");
+    /// <summary>
+    /// 窓を出さない起動か: --tray（自動起動）と -ToastActivated（止まっている間に通知を押された。中身は通知の担当が受ける）と、
+    /// --add（外からタスクを1件足す。App が常駐に頼んで終わるので、ここまで来るのは念のため）。
+    /// </summary>
+    public static bool IsBackgroundStart(IReadOnlyList<string> args) =>
+        args.Contains("--tray") || args.Contains("-ToastActivated") || AddCommand.TryParse(args) is not null;
 
     /// <summary>
     /// 起動時、DB の準備を待つ間にメイン画面を作っておく（まだ出さない。組み立ての時間を DB の準備と並べるため。NFR 3.2）。
@@ -138,9 +142,16 @@ public sealed class ShellService(IServiceProvider services, IClock clock, ILogge
         return MainWindow;
     }
 
-    /// <summary>2つ目の起動から合図が来たとき（UI スレッドで呼ぶ）。初回起動の3画面を出している間はそれを前に出す。</summary>
+    /// <summary>
+    /// 2つ目の起動から合図が来たとき（UI スレッドで呼ぶ）。初回起動の3画面を出している間はそれを前に出す。
+    /// --tray（自動起動や、--add が常駐を起こしたのと重なった起動）と --add は窓を出さない（--add は App が別に受ける）。
+    /// </summary>
     public void HandleActivation(IReadOnlyList<string> args)
     {
+        if (args.Contains("--tray") || AddCommand.TryParse(args) is not null)
+        {
+            return;
+        }
         if (_firstRun is not null)
         {
             Present(_firstRun);
