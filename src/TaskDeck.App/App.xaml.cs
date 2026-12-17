@@ -174,8 +174,9 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// --add を常駐に頼み、返事を終了コードにする。呼び手は 5 秒で待つのをやめるので 4 秒で切る。
+    /// --add を常駐に頼み、返事を終了コードにする。25 秒で切る（呼び手の FerroTab は 45 秒待つ）。
     /// 常駐につながらなければ、自分の exe を --tray で起こす（ハンドルを継がせない。継ぐと、出力の終わりを待つ呼び手が止まる）。
+    /// 常駐していない所からの起動は、最初の 1 回で約 16 秒かかった（2026-12-17、FerroTab の Ctrl+Shift+K。前は 4 秒で切って必ず失敗していた）。
     /// </summary>
     private static Task<int> SendAddAsync(string instanceKey, string[] args) =>
         SingleInstance.SendWithStartAsync(
@@ -197,7 +198,7 @@ public partial class App : Application
                     return false; // 起こせなかった → 終了コード 4
                 }
             },
-            TimeSpan.FromSeconds(4));
+            TimeSpan.FromSeconds(25));
 
     /// <summary>
     /// 起動画面は、次に出した窓が最初の1枚を描いてから消す（間に何も無い時間を作らない）。

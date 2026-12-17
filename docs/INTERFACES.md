@@ -147,7 +147,7 @@ await undo.UndoLatestAsync();
 | `ShowToolWindow(window)` | ダイアログではない常駐の小窓（使い捨てリストの小窓など）。窓は呼び出し側が作って渡す。確認用の起動（`TASKDECK_DEV_NOACTIVATE=1`）では前面もフォーカスも奪わない | 波3-N |
 | `PrepareMainWindow()` | 起動時、DB の準備（スレッドプール）を待つ間に UI スレッドでメイン画面を作っておく（出さない）。窓を出さない起動では呼ばない | 統合担当（起動の速さ） |
 | `StartUp(args, firstRun)` | `--tray`（自動起動）と `-ToastActivated`（止まっている間に通知を押された）と `--add` は、トレイがあれば何も出さない（`IsBackgroundStart(args)`）。`firstRun` なら `Views.Startup.FirstRunWindow` を出し、閉じたらメイン画面を出す。出した窓を返す（何も出さなければ null。App はその窓が描けたら起動画面を消す） | 統合担当（トレイは波3-H、初回起動は波4-L） |
-| `HandleActivation(args)` | 2つ目の起動の引数（`Interop.SingleInstance` の名前付きパイプ。引数の配列を JSON 1行で送り、結果の数字を1行で返す）。`--tray` と `--add` では窓を出さない。`--add "<1行>" [--note "<メモ>"] [--plain]` は App が `CommandLineAddService`（クイック入力と同じ経路で1件足す。`--plain` は1行をそのまま題に）へ回し、終了コード 0（足せた）・3（空）・4（エラー・届かない）を返す。`--add` の起動は常に頼んで終わる側で、常駐が無ければ自分の exe を `--tray` で起こして 4 秒まで送り直す | 統合担当（QuickGate §9.6・FerroTab） |
+| `HandleActivation(args)` | 2つ目の起動の引数（`Interop.SingleInstance` の名前付きパイプ。引数の配列を JSON 1行で送り、結果の数字を1行で返す）。`--tray` と `--add` では窓を出さない。`--add "<1行>" [--note "<メモ>"] [--plain]` は App が `CommandLineAddService`（クイック入力と同じ経路で1件足す。`--plain` は1行をそのまま題に）へ回し、終了コード 0（足せた）・3（空）・4（エラー・届かない）を返す。`--add` の起動は常に頼んで終わる側で、常駐が無ければ自分の exe を `--tray` で起こして 25 秒まで送り直す(呼び手の FerroTab は 45 秒待つ。常駐の無い所からの起動は 16 秒かかった、2026-12-17) | 統合担当（QuickGate §9.6・FerroTab） |
 | `ShowMainWindow()` | 初めて出すときは `MainWindow.BeginInitialLoad()`（起動時の読み込み。1回だけ）を先に始めてから出す（クエリはスレッドプールで進み、窓を出す処理と並ぶ）。メイン画面の読み込みは `OnLoaded` でもこれを待つ | 統合担当 |
 | `NotifyUser(message)` / `UserNotice` | 画面下の短い知らせ（未処理例外など）。メイン画面のトースト欄が購読する。購読される前（トレイだけで動いている間）の分は新しい3件まで溜め、購読されたときに1行で渡す | C |
 | `NavigateTo(view)` / `NavigateRequested` | メイン画面を前に出して、指定のビューに切り替える（パレット・トレイ・通知から） | E が購読して切り替える |

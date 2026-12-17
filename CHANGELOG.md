@@ -2,6 +2,12 @@
 
 主な変更点です。形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/)、版の付け方は [Semantic Versioning](https://semver.org/lang/ja/) に従います。
 
+## [0.2.1] - 2026-12-17
+
+### Fixed
+
+- `--add` が、TaskDeck が常駐していない時に必ず失敗していた（常駐の物の起動に十数秒かかるのに、4 秒で待つのをやめていた）。25 秒まで送り直す
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
